@@ -77,6 +77,11 @@ $serviceFactory = new \DeutschePost\Sdk\InternetmarkeProducts\Service\ServiceFac
 );
 ```
 
+Exception messages, string stack traces and exceptions passed to the logger do
+not contain the API key. Stack frame arguments are outside the SDK's control: set
+`zend.exception_ignore_args = On` (the `php.ini-production` default) so that
+`Exception::getTrace()` does not hold the objects that carry them.
+
 ### Retrieve Product Versions
 
 Retrieve all sales product versions that are currently valid or become valid

@@ -10,6 +10,7 @@ namespace DeutschePost\Sdk\InternetmarkeProducts\Service;
 
 use DeutschePost\Sdk\InternetmarkeProducts\Api\ProductServiceInterface;
 use DeutschePost\Sdk\InternetmarkeProducts\Api\ServiceFactoryInterface;
+use DeutschePost\Sdk\InternetmarkeProducts\Http\ClientPlugin\ClientExceptionRedactionPlugin;
 use DeutschePost\Sdk\InternetmarkeProducts\Http\ClientPlugin\ErrorPlugin;
 use DeutschePost\Sdk\InternetmarkeProducts\Http\RedactingHttpMessageFormatter;
 use DeutschePost\Sdk\InternetmarkeProducts\Model\SalesProductMapper;
@@ -43,7 +44,7 @@ class ServiceFactory implements ServiceFactoryInterface
     private readonly RequestFactoryInterface $requestFactory;
 
     public function __construct(
-        private readonly string $apiKey,
+        #[\SensitiveParameter] private readonly string $apiKey,
         private readonly LoggerInterface $logger = new NullLogger(),
         ?ClientInterface $client = null,
         ?RequestFactoryInterface $requestFactory = null,
@@ -90,6 +91,7 @@ class ServiceFactory implements ServiceFactoryInterface
             new AuthenticationPlugin(new Header(self::API_KEY_HEADER, $this->apiKey)),
             new LoggerPlugin($this->logger, new RedactingHttpMessageFormatter()),
             new ErrorPlugin(),
+            new ClientExceptionRedactionPlugin(),
         ]);
     }
 }

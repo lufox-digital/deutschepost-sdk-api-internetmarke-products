@@ -20,12 +20,13 @@ class ServiceExceptionFactory
      *
      * Returns ServiceException instances unchanged (including subtypes
      * like AuthenticationErrorHttpException). Wraps everything else
-     * in a generic ServiceException.
+     * in a generic ServiceException, with the API key removed from the
+     * wrapped exception chain.
      */
     public static function create(\Throwable $exception): ServiceException
     {
         return $exception instanceof ServiceException
             ? $exception
-            : new ServiceException($exception->getMessage(), $exception->getCode(), $exception);
+            : new ServiceException($exception->getMessage(), $exception->getCode(), ClientExceptionRedactor::redact($exception));
     }
 }

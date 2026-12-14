@@ -15,10 +15,15 @@ use DeutschePost\Sdk\InternetmarkeProducts\Exception\DetailedServiceException;
 use DeutschePost\Sdk\InternetmarkeProducts\Exception\ServiceException;
 use DeutschePost\Sdk\InternetmarkeProducts\Service\ServiceFactory;
 use DeutschePost\Sdk\InternetmarkeProducts\Test\Provider\Http\Service\ProductTestProvider;
+use DeutschePost\Sdk\InternetmarkeProducts\Test\TestCase\ExceptionChainAssertions;
+use Http\Client\Exception\NetworkException;
+use Http\Message\RequestMatcher\RequestMatcher;
 use Http\Mock\Client as MockClient;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Client\NetworkExceptionInterface;
+use Psr\Http\Message\RequestInterface;
 use Psr\Log\Test\TestLogger;
 
 /**
@@ -27,6 +32,8 @@ use Psr\Log\Test\TestLogger;
  */
 class ErrorHandlingTest extends TestCase
 {
+    use ExceptionChainAssertions;
+
     private const string API_KEY = 'dummy-api-key-0815';
 
     private function createFactory(MockClient $client, ?TestLogger $logger = null): ServiceFactory
@@ -127,26 +134,7 @@ class ErrorHandlingTest extends TestCase
             self::assertStringNotContainsString(self::API_KEY, (string) $record['message']);
             $exception = $record['context']['exception'] ?? null;
             if ($exception instanceof \Throwable) {
-                $this->assertExceptionDoesNotExposeApiKey($exception);
-            }
-        }
-    }
-
-    /**
-     * Checks what loggers render from an exception: message, the stringified
-     * trace (which abbreviates string arguments to 15 characters) and the
-     * request kept by HTTP exceptions. Raw trace arguments are out of scope:
-     * they depend on zend.exception_ignore_args.
-     */
-    private function assertExceptionDoesNotExposeApiKey(\Throwable $exception): void
-    {
-        $keyPrefix = substr(self::API_KEY, 0, 13);
-
-        for ($e = $exception; $e instanceof \Throwable; $e = $e->getPrevious()) {
-            self::assertStringNotContainsString($keyPrefix, $e->getMessage());
-            self::assertStringNotContainsString($keyPrefix, $e->getTraceAsString());
-            if ($e instanceof AuthenticationErrorHttpException || $e instanceof DetailedErrorHttpException) {
-                self::assertFalse($e->getRequest()->hasHeader('dhl-api-key'));
+                self::assertExceptionChainDoesNotExpose(self::API_KEY, $exception);
             }
         }
     }
@@ -162,7 +150,52 @@ class ErrorHandlingTest extends TestCase
             self::fail('Expected AuthenticationException');
         } catch (AuthenticationException $e) {
             self::assertInstanceOf(AuthenticationErrorHttpException::class, $e);
-            $this->assertExceptionDoesNotExposeApiKey($e);
+            self::assertExceptionChainDoesNotExpose(self::API_KEY, $e);
+        }
+    }
+
+    #[Test]
+    public function transportErrorChainDoesNotCarryApiKey(): void
+    {
+        $mockClient = new MockClient();
+        $mockClient->on(new RequestMatcher(), static function (RequestInterface $request): never {
+            throw new NetworkException('Connection refused', $request);
+        });
+
+        try {
+            $this->createFactory($mockClient)->createProductService()->getProductVersions();
+            self::fail('Expected ServiceException');
+        } catch (ServiceException $e) {
+            self::assertSame('Connection refused', $e->getMessage());
+            self::assertInstanceOf(NetworkExceptionInterface::class, $e->getPrevious());
+            self::assertExceptionChainDoesNotExpose(self::API_KEY, $e);
+        }
+    }
+
+    #[Test]
+    public function transportErrorLogContextDoesNotCarryApiKey(): void
+    {
+        $logger = new TestLogger();
+        $mockClient = new MockClient();
+        $mockClient->on(new RequestMatcher(), static function (RequestInterface $request): never {
+            throw new NetworkException('Connection refused', $request);
+        });
+
+        try {
+            $this->createFactory($mockClient, $logger)->createProductService()->getProductVersions();
+            self::fail('Expected ServiceException');
+        } catch (ServiceException) {
+            // expected
+        }
+
+        $loggedExceptions = array_filter(
+            array_map(static fn (array $record): mixed => $record['context']['exception'] ?? null, $logger->records),
+            static fn (mixed $exception): bool => $exception instanceof \Throwable,
+        );
+        self::assertNotEmpty($loggedExceptions, 'The transport error should be logged with its exception');
+        foreach ($loggedExceptions as $exception) {
+            self::assertInstanceOf(NetworkExceptionInterface::class, $exception);
+            self::assertExceptionChainDoesNotExpose(self::API_KEY, $exception);
         }
     }
 }
