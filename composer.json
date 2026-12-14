@@ -1,0 +1,69 @@
+{
+    "name": "deutschepost/sdk-api-internetmarke-products",
+    "description": "Deutsche Post Internetmarke Products REST API SDK",
+    "keywords": [
+        "php",
+        "sdk"
+    ],
+    "license": "MIT",
+    "authors": [
+        {
+            "email": "plugins@lufox.de",
+            "name": "Lufox Digital GmbH",
+            "role": "Manufacturer",
+            "homepage": "https://www.lufox.de/"
+        }
+    ],
+    "require": {
+        "php": "^8.3.0",
+        "ext-json": "*",
+        "php-http/client-common": "^2.7.0",
+        "php-http/discovery": "^1.17.0",
+        "php-http/httplug": "^2.2.0",
+        "php-http/logger-plugin": "^1.5.0",
+        "php-http/message": "^1.16.0",
+        "psr/http-client": "^1.0.1",
+        "psr/http-client-implementation": "^1.0.0",
+        "psr/http-factory": "^1.0.0",
+        "psr/http-factory-implementation": "^1.0.0",
+        "psr/http-message": "^1.0.0 || ^2.0.0",
+        "psr/http-message-implementation": "^1.0.0 || ^2.0.0",
+        "netresearch/jsonmapper": "^6.0.0",
+        "psr/log": "^2.0.0 || ^3.0.0"
+    },
+    "require-dev": {
+        "fig/log-test": "^1.1.0",
+        "nyholm/psr7": "^1.8.0",
+        "php-http/mock-client": "^1.5.0",
+        "phpunit/phpunit": "^12.0",
+        "phpstan/phpstan": "^2.0.0",
+        "rector/rector": "^2.0.0",
+        "squizlabs/php_codesniffer": "^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "DeutschePost\\Sdk\\InternetmarkeProducts\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "DeutschePost\\Sdk\\InternetmarkeProducts\\Test\\": "test/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": false
+        }
+    },
+    "scripts": {
+        "test": "phpunit -c test/phpunit.xml",
+        "rector": "rector --dry-run",
+        "phpstan": "phpstan --xdebug analyze src",
+        "lint": "phpcs --exclude=PSR2.Classes.PropertyDeclaration,Generic.Files.LineLength --standard=PSR12 src test"
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-develop": "1.x-dev"
+        }
+    }
+}
